@@ -1,185 +1,116 @@
-# SolarFilNet-V4: Physics-Informed Multi-Scale Neural Vision for Solar Filament Segmentation
+# SolarFilNet-V4: An Efficient Multi-Scale Transformer with Curvilinear Strip Convolutions for Full-Disk Solar Filament Segmentation
 
-Official Solution and Reproduction Repository for the **Kaggle Solar Filament Segmentation Challenge 2026** (MAGFiLO 1.0 Benchmark, sponsored by NSF / National Solar Observatory).
+Official Code, Weights, and Unified Benchmark Repository for **SolarFilNet-V4** on the **MAGFiLO 1.0 Benchmark** (*Kaggle Solar Filament Segmentation Challenge 2026*, sponsored by NSF / National Solar Observatory).
 
+[![arXiv](https://img.shields.io/badge/arXiv-2611.32193-b31b1b.svg)](https://arxiv.org/abs/2611.32193)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Kaggle Public LB](https://img.shields.io/badge/Public%20LB-0.38-brightgreen.svg)](https://www.kaggle.com/competitions/filament-segmentation-2026)
-[![Validation PQ](https://img.shields.io/badge/Val%20PQ-0.4340-success.svg)](#benchmark-performance)
+[![Fold-0 Val PQ](https://img.shields.io/badge/Fold--0%20Val%20PQ-0.4340-success.svg)](#unified-fold-0-benchmark-tesla-t4-fp16)
+[![Kaggle Private LB](https://img.shields.io/badge/Private%20LB-0.36%20(Rank%20291)-brightgreen.svg)](https://www.kaggle.com/competitions/filament-segmentation-2026)
 
 ---
 
-## 🌟 Executive Summary
+## Overview
 
-Solar filaments—dense chromospheric plasma suspended by magnetic field lines above photospheric neutral lines—are critical precursors to solar flares and Coronal Mass Ejections (CMEs). Segmenting them from ground-based GONG H-Alpha observations ($2048 \times 2048$ pixels) poses severe challenges due to low contrast, imaging artifacts, turbulent chromospheric backgrounds, and delicate, elongated barb topologies.
+**SolarFilNet-V4** is an efficient single-model segmentation architecture designed for full-disk GONG H-alpha observations ($2048 \times 2048$ pixels) without relying on oversized general-purpose foundation models or multi-model ensembles:
 
-**SolarFilNet-V4** is a unified neural vision and physics-informed post-processing pipeline designed specifically for solar filament morphology:
-1. **Curvilinear Geometry & Multi-Scale Vision**: Integrates a Pyramid Vision Transformer (`pvt_v2_b1`) with anisotropic $1 \times k$ and $k \times 1$ strip convolutions (`CurvilinearStripConv`) to mirror the elongated curvature of filament ribbons.
-2. **Dual-Frequency Context (`DFFN`)**: Employs gated depthwise dilated feed-forward blocks to simultaneously capture fine spine threads and broad filament bodies.
-3. **Physics-Informed Chromospheric Enhancement**: Computes local background chromospheric absorption and adaptive contrast suppression for active plage regions.
-4. **$D_4$ Dihedral Symmetry ($8\times$ TTA)**: Exploits the natural rotation and reflection invariance of the solar disk.
-5. **Solar Regime Adaptive Post-Processing**: Calibrates morphological joining and area filtering dynamically based on the Sun's activity level (Quiet vs. Active Sun).
-
----
-
-## 🏆 Benchmark Performance
-
-| Method | Backbone | Input Res | Val SQ | Val RQ | Val PQ | Public LB |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| Baseline UNet-R34 | ResNet-34 | 1024 | 0.6521 | 0.5360 | 0.3501 | 0.36 |
-| SolarFilNet-V2 | MiT-B3 | 1024 | 0.6480 | 0.4480 | 0.2906 | 0.29 |
-| SolarFilNet-V3 Baseline | PVT-v2-B1 | 1024 | 0.6812 | 0.5841 | 0.3978 | 0.37 |
-| **SolarFilNet-V4 (Pure Neural)** | **PVT-v2-B1** | **1024** | **0.6974** | **0.6120** | **0.4268** | **0.37** |
-| **SolarFilNet-V4 (Adaptive PP)** | **PVT-v2-B1** | **1024** | **0.6974** | **0.6224** | **0.4340** | **0.38** |
-
-> **Official Host Reference**: The competition hosts noted that *"Any PQ score of greater than 0.35 is of great value to us."* SolarFilNet-V4 consistently surpasses this milestone on both local cross-validation and the competition Public Leaderboard.
+1. **Multi-Scale Transformer Encoder (`PVT-v2-B1`)**: Extracts hierarchical full-disk context at $1024 \times 1024$ input scale with 36.7% fewer parameters than a ResNet-34 U-Net.
+2. **Depthwise Curvilinear Strip Convolutions (`k=15`)**: Parallel $1\times k$ and $k\times 1$ depthwise strip paths capture elongated, meandering solar filament ribbons.
+3. **Gated Dual-Frequency Feed-Forward Blocks (`DFFN`)**: Combines standard and dilated ($d=2$) depthwise $3\times 3$ convolutions to jointly model thin central spines and broader filament envelopes.
+4. **Shallow Full-Resolution Bypass Branch (`F0`, 2,800 params)**: Operates directly at $1024 \times 1024$ to preserve delicate lateral barbs blurred by Stage-1 patch downsampling.
+5. **8-Fold Dihedral ($D_4$) Test-Time Augmentation**: Exploits orientation invariance of full-disk solar imagery, providing the primary inference-time Panoptic Quality gain (+0.0181 to +0.0258 PQ).
 
 ---
 
-## 📂 Repository Structure
+## Unified Fold-0 Benchmark (Tesla T4, FP16)
 
+All checkpoints below were evaluated on the exact same **142 Fold-0 held-out observations** using the official Panoptic Quality evaluation protocol (`benchmark/SolarFilNet_V4_Unified_Benchmark_Colab.ipynb`):
+
+| Model & Configuration | Input | TTA | SQ | RQ | TP / FP / FN | Val PQ | E2E (s/img) | Pub / Priv LB* |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Baseline U-Net (ResNet-34, tuned PP) | 2048 | 1x | 0.6774 | 0.5740 | 1034 / 959 / 576 | 0.3888 | 0.541 | -- |
+| Baseline U-Net (ResNet-34, tuned PP) | 2048 | 8x | 0.6744 | 0.6226 | 1064 / 744 / 546 | 0.4199 | 1.661 | 0.36 / 0.34 |
+| SolarFilNet-V3 (PVT-v2-B1, single j=5) | 1024 | 1x | 0.6693 | 0.6087 | 1039 / 765 / 571 | 0.4074 | 0.401 | -- |
+| SolarFilNet-V3 (PVT-v2-B1, single j=5) | 1024 | 8x | 0.6738 | 0.6427 | 1029 / 563 / 581 | 0.4330 | 1.402 | 0.37 / 0.35 |
+| SolarFilNet-V4 (Mask-Only, single j=5) | 1024 | 1x | 0.6725 | 0.6184 | 1000 / 624 / 610 | 0.4159 | 0.550 | -- |
+| SolarFilNet-V4 (Mask-Only, single j=5) | 1024 | 8x | 0.6789 | 0.6392 | 948 / 408 / 662 | **0.4340** | 1.560 | 0.37 / 0.35 |
+| SolarFilNet-V4 (Mask-Only, dual j=7/9, sub.) | 1024 | 8x | 0.6785 | 0.6396 | 945 / 400 / 665 | **0.4340** | 1.556 | **0.38 / 0.36** |
+| SolarFilNet-V4 (Multi-Head Fusion, j=5) | 1024 | 8x | 0.6730 | 0.6449 | 988 / 466 / 622 | **0.4340** | 1.416 | -- |
+
+*\*Kaggle Public / Private Leaderboard PQ (reported to 2 decimals); `--` denotes local ablations not submitted to Kaggle. On the final Private Leaderboard, single-model SolarFilNet-V4 ranked **291st** (+85 places from Public LB) and matched our multi-model PVT-v2 + ResNet-34 ensembles (0.38 Public / 0.36 Private) using a single 59.12 MB checkpoint.*
+
+### Computational Efficiency Profile (Tesla T4, FP16, THOP)
+
+| Metric | U-Net R34 (2048) | U-Net R34 (1024) | SolarFilNet-V3 (1024) | **SolarFilNet-V4 (1024)** |
+| :--- | :---: | :---: | :---: | :---: |
+| Total Parameters | 24.44M | 24.44M | 15.05M | **15.46M (-36.7%)** |
+| Checkpoint Size | 93.40 MB | 93.40 MB | 57.55 MB | **59.12 MB (-34.28 MB)** |
+| GFLOPs (1x forward) | 1,047.05 | 261.76 | 168.11 | **169.91 (-83.8% vs. 2048)** |
+| Forward Latency (1x / 8x, ms) | 145.80 / 1,169.67 | 38.25 / 306.28 | 133.46 / 1,077.35 | **137.40 / 1,107.21** |
+| Peak VRAM (GB) | 3.14 | 1.14 | 1.01 | **1.02 (-67.6%)** |
+
+> **Audit Note on Dual-Regime Post-Processing:** Controlled ablations on Fold 0 show that 95.8% of observations (136/142, and 172/180 test disks) exceed the 0.65% plage cutoff, so dual-regime `j=7/9` yields identical Fold-0 PQ to fixed `j=9` (0.4340). The primary inference gain comes from 8-fold $D_4$ TTA.
+
+---
+
+## Repository Structure
+
+```text
+SolarFilNet-V4-Kaggle2026/
+├── README.md                                        # Documentation & verified benchmark results
+├── requirements.txt                                 # Dependencies
+├── LICENSE                                          # MIT License
+├── reproduce_submission.ipynb                       # Reproduces official Kaggle test submission
+│
+├── src/                                             # Modular source code
+│   ├── __init__.py
+│   ├── model.py                                     # SolarFilNetV4 (PVT-v2-B1 + CSCB + DFFN + F0)
+│   ├── config.py                                    # Model & training hyperparameters
+│   └── postproc.py                                  # Chromospheric preprocessing, decoding & PQ eval
+│
+├── weights/                                         # Trained checkpoint & post-processing config
+│   ├── ckpt_solarfilnet_v4.pt                       # Official checkpoint (59.12 MB)
+│   └── best_postproc_adaptive.json                  # Post-processing hyperparameters
+│
+├── benchmark/                                       # Unified GPU benchmark artifacts (arXiv v2)
+│   ├── SolarFilNet_V4_Unified_Benchmark_Colab.ipynb # Colab GPU benchmark notebook
+│   ├── unified_benchmark_results.json               # Full Tesla T4 profiling & validation log
+│   └── unified_benchmark_table.csv                  # Summary benchmark table
+│
+└── output/
+    └── submission_solarfilnet_v4_adaptive.csv       # Final competition submission file
 ```
-SolarFilNet-V4-Submission/
-├── README.md                      # Comprehensive documentation and pipeline description
-├── requirements.txt               # Complete dependencies and package versions
-├── LICENSE                        # MIT Open Source License
-├── reproduce_submission.ipynb     # Self-contained Jupyter Notebook reproducing predictions
-│
-├── src/                           # Modular source code
-│   ├── __init__.py                # Package exports
-│   ├── model.py                   # SolarFilNetV4 architecture definition
-│   ├── config.py                  # Model & inference hyperparameters
-│   └── postproc.py                # Preprocessing, adaptive decoding & official PQ evaluator
-│
-├── weights/                       # Pre-trained model weights & configs
-│   ├── ckpt_solarfilnet_v4.pt     # Official model checkpoint (59.1 MB, loaded directly)
-│   └── best_postproc_adaptive.json# Calibrated quiet/active post-processing hyperparameters
-│
-└── output/                        # Submission artifacts
-    └── submission_solarfilnet_v4_adaptive.csv # Verified competition submission file
-```
 
 ---
 
-## 🚀 Quickstart & Reproduction Guide
+## Quickstart
 
-### 1. Installation
-
-Clone this repository and install all required packages:
 ```bash
 git clone https://github.com/indraagustian/SolarFilNet-V4-Kaggle2026.git
 cd SolarFilNet-V4-Kaggle2026
 pip install -r requirements.txt
-```
-
-### 2. Reproduce Predictions via Jupyter Notebook (Recommended)
-
-Open and run **`reproduce_submission.ipynb`**:
-```bash
 jupyter notebook reproduce_submission.ipynb
 ```
-The notebook automatically:
-1. Verifies the compute device (GPU / CPU).
-2. Instantiates `SolarFilNetV4` and loads `weights/ckpt_solarfilnet_v4.pt`.
-3. Loads `weights/best_postproc_adaptive.json`.
-4. Runs $8\times$ TTA inference across the test images.
-5. Performs adaptive morphological decoding into COCO RLE format.
-6. Audits the output schema against the official submission rubric.
 
 ---
 
-## 🧠 Architectural Highlights
+## Citation
 
-```
-                           Raw GONG H-Alpha Image (2048 x 2048)
-                                            │
-                                            ▼
-                           Physics-Informed Preprocessing
-                     [Ch0: Solar Contrast, Ch1: Residue, Ch2: CLAHE]
-                                            │
-                                            ▼
-                             Spatial Resize to (1024 x 1024)
-                                            │
-                            ┌───────────────┴───────────────┐
-                            ▼                               ▼
-               Shallow Full-Res Branch (F0)     PVT-v2-B1 Multi-Scale Backbone
-               [Conv 3x3, BatchNorm, GELU]      [Stages C1(1/4), C2(1/8), C3(1/16), C4(1/32)]
-                            │                               │
-                            │                 Curvilinear Bottleneck (k=15)
-                            │                    + DFFN Residual Gate
-                            │                               │
-                            │                 Feature Pyramid Decoder
-                            │                 [Levels C3 -> C2 -> C1]
-                            │                               │
-                            ▼                               ▼
-                     ┌──────────────────────────────────────────────┐
-                     │         Full-Resolution Decoder (D0)         │
-                     │    (Fuses Shallow F0 @ 1024 + Deep D3 @ 1024)│
-                     └──────────────────────┬───────────────────────┘
-                                            │
-                     ┌──────────────────────┼──────────────────────┐
-                     ▼                      ▼                      ▼
-                 Mask Head              Spine Head             Edge Head
-              (Filament Body)        (Center Skeleton)      (Barb Boundaries)
-                                            │
-                                            ▼ (Sigmoid)
-                            Predicted Probability (1024 x 1024)
-                                            │
-                                            ▼ [Bilinear Interpolation]
-                           Full-Resolution Probability (2048 x 2048)
-                                            │
-                                            ▼
-                           Solar Regime Adaptive Post-Processing
-                            (Quiet Sun vs. Active Sun Thresholds)
-                                            │
-                                            ▼
-                           Official COCO RLE Masks (2048 x 2048)
-```
-
-1. **Two-Stage Multi-Scale Pipeline ($2048 \to 1024 \to 2048$)**:
-   The full $2048 \times 2048$ H-alpha disk is first enhanced physically into 3 chromospheric channels, then resized to $1024 \times 1024$ for global attention reasoning. After multi-task decoding, the aggregated probability map is bilinearly upscaled back to native $2048 \times 2048$ where instance segmentation and official COCO RLE encoding take place.
-2. **Shallow Full-Resolution Branch ($F_0$)**:
-   Because the PVT-v2 transformer downsamples features by $4\times$ right at Stage 1 ($C_1 = 256 \times 256$), the shallow $F_0$ convolutional branch operates at the full $1\times$ input scale ($1024 \times 1024$) to preserve razor-sharp boundary details and fine filament barbs without spatial degradation.
-3. **Curvilinear Strip Convolution (`CurvilinearStripConv`)**:
-   Standard isotropic square kernels ($3 \times 3$ or $5 \times 5$) fail to capture thin, meandering filament spines. We use coupled parallel $1 \times k$ and $k \times 1$ asymmetric strip convolutions ($k=15$ in bottleneck, $k=9$ in mask head, $k=11$ in spine head) to trace extended solar magnetic flux ropes.
-4. **Dual-Frequency Context (`DFFNBlock`)**:
-   Gated depthwise convolutions with complementary receptive fields (local $3 \times 3$ and dilated $3 \times 3$, $d=2$) enable joint learning of high-frequency spine ridges and low-frequency filament envelopes.
-5. **Multi-Task Topology Guidance**:
-   The model is trained with composite supervision including Soft Dice Loss, Focal Tversky Loss, Centerline Dice (`clDice`), Boundary-Aware Loss, and Pixel-Contrastive Loss (`PCL`) to preserve continuity.
-
----
-
-## 🔬 Physics-Informed Post-Processing
-
-Solar filaments exist across distinct solar environments. In active regions, intense plages cause threshold saturation, while quiet regions require sensitive low-contrast delineation:
-- **Quiet Sun**: Standard joining dilation ($7\text{ px}$), area cutoff ($200\text{ px}$), score threshold ($0.80$).
-- **Active Sun ($\ge 0.65\%$ Plage Area)**: Reinforced joining dilation ($9\text{ px}$) to bridge fragments across bright plage backgrounds without inducing false-positive noise.
-
----
-
-## 📊 Evaluation Metric
-
-Predictions are evaluated using **Panoptic Quality ($PQ$)**, as defined by Kirillov et al. (CVPR 2019) and configured in the official host evaluation script:
-$$\text{PQ} = \frac{\sum_{(p, g) \in \text{TP}} \text{IoU}(p, g)}{|\text{TP}| + \frac{1}{2}|\text{FP}| + \frac{1}{2}|\text{FN}|} = \text{SQ} \times \text{RQ}$$
-where:
-- $\text{SQ} = \frac{1}{|\text{TP}|}\sum_{(p, g) \in \text{TP}} \text{IoU}(p, g)$ (Segmentation Quality)
-- $\text{RQ} = \frac{|\text{TP}|}{|\text{TP}| + \frac{1}{2}|\text{FP}| + \frac{1}{2}|\text{FN}|}$ (Recognition Quality)
-- Matches are determined by $\text{IoU}(p, g) > 0.50$ per annotator layer.
-
----
-
-## 📜 Citation & License
-
-This codebase is licensed under the [MIT License](LICENSE).
+If you find this work useful, please cite our arXiv paper:
 
 ```bibtex
 @misc{agustian2026solarfilnetv4,
-  title={SolarFilNet-V4: Multi-Scale Transformer Vision with Physics-Informed Adaptive Post-Processing for Solar Filament Segmentation},
-  author={Indra Agustian and Ruvita Faurina},
-  affiliation={Universitas Bengkulu},
-  year={2026},
-  publisher={GitHub},
-  howpublished={\url{https://github.com/indraagustian/SolarFilNet-V4-Kaggle2026}}
+  title         = {SolarFilNet-V4: An Efficient Multi-Scale Transformer with Curvilinear Strip Convolutions for Full-Disk Solar Filament Segmentation},
+  author        = {Indra Agustian and Ruvita Faurina},
+  year          = {2026},
+  eprint        = {2611.32193},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2611.32193}
 }
 ```
+
+## License
+
+This project is released under the [MIT License](LICENSE).

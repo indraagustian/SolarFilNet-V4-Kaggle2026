@@ -1,0 +1,15 @@
+config,val_pq,val_sq,val_rq,tp,fp,fn,one_to_many,many_to_one,infer_sec_per_img,pp_sec_per_img,e2e_sec_per_img
+"U-Net R34 (2048, TTA=1, unet_tuned PP)",0.3888,0.6774,0.574,1034,959,576,77,65,0.329,0.213,0.541
+"U-Net R34 (2048, TTA=8, unet_tuned PP)",0.4199,0.6744,0.6226,1064,744,546,50,68,1.462,0.199,1.661
+"SolarFilNet-V3 (1024, TTA=1, single j=5)",0.4074,0.6693,0.6087,1039,765,571,92,34,0.216,0.185,0.401
+"SolarFilNet-V3 (1024, TTA=8, single j=5)",0.433,0.6738,0.6427,1029,563,581,73,35,1.236,0.166,1.402
+"SolarFilNet-V4 (mask_only, TTA=1, single j=5)",0.4159,0.6725,0.6184,1000,624,610,85,28,0.382,0.167,0.55
+"SolarFilNet-V4 (mask_only, TTA=8, single j=5)",0.434,0.6789,0.6392,948,408,662,66,27,1.409,0.151,1.56
+"SolarFilNet-V4 (mask_only, TTA=8, single j=7)",0.4338,0.6789,0.639,946,405,664,64,30,1.409,0.146,1.555
+"SolarFilNet-V4 (mask_only, TTA=8, single j=9)",0.434,0.6785,0.6396,945,400,665,62,30,1.409,0.153,1.563
+"SolarFilNet-V4 (mask_only, TTA=8, dual j=7/9 SUB)",0.434,0.6785,0.6396,945,400,665,62,30,1.409,0.147,1.556
+"SolarFilNet-V4 (mask_only, TTA=8, j=3 ms=0.84)",0.4219,0.6829,0.6178,876,350,734,62,22,1.409,0.14,1.549
+"SolarFilNet-V4 (fused_heads, TTA=1, single j=5)",0.4082,0.6683,0.6108,1014,696,596,76,43,0.222,0.175,0.397
+"SolarFilNet-V4 (fused_heads, TTA=8, single j=5)",0.434,0.673,0.6449,988,466,622,56,43,1.257,0.159,1.416
+"SolarFilNet-V4 (fused_heads, TTA=8, dual j=7/9)",0.4336,0.6728,0.6444,984,460,626,52,47,1.257,0.158,1.414
+"SolarFilNet-V4 (fused_heads, TTA=8, j=3 ms=0.84)",0.4333,0.6766,0.6404,950,407,660,56,35,1.257,0.148,1.405
